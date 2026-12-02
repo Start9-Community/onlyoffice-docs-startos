@@ -36,12 +36,12 @@ This package runs the Community edition image and wires it to Nextcloud entirely
 
 The package builds on the upstream `onlyoffice/documentserver` image, adding one layer that refreshes its system CA bundle, and runs its default entrypoint. The layer is temporary and comes out once upstream ships an image built on a fixed store.
 
-| | |
-| --- | --- |
-| Image source | Upstream `onlyoffice/documentserver` (Community edition), with the Ubuntu `ca-certificates` package upgraded (`Dockerfile`) |
-| Architectures | x86_64, aarch64 |
-| Entrypoint | Default (`/app/ds/run-document-server.sh`), `runAsInit: true` |
-| Subcontainers | `documentserver` — the only container, but it runs many processes |
+|               |                                                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Image source  | Upstream `onlyoffice/documentserver` (Community edition), with the Ubuntu `ca-certificates` package upgraded (`Dockerfile`) |
+| Architectures | x86_64, aarch64                                                                                                             |
+| Entrypoint    | Default (`/app/ds/run-document-server.sh`), `runAsInit: true`                                                               |
+| Subcontainers | `documentserver` — the only container, but it runs many processes                                                           |
 
 That single container runs nginx and, under `supervisord`, the document and conversion services. `runAsInit: true` is required — `supervisord` aborts unless it is PID 1. The Community edition carries no database, message broker or cache: PostgreSQL, RabbitMQ and Redis ship only in the Enterprise and Developer images, and the `DB_*`, `AMQP_*` and `REDIS_*` variables are ignored here.
 
@@ -53,12 +53,12 @@ Configuration is entirely by environment variable, read once at container start.
 
 Two volumes hold container state and two hold this package's own. Documents themselves live in Nextcloud; what is here is the working state of editing sessions.
 
-| Volume | Mount point | Contents |
-| --- | --- | --- |
-| `main` | `/var/lib/onlyoffice` | Editing cache and the forgotten-files store |
-| `data` | `/var/www/onlyoffice/Data` | The upstream data store |
-| `startos` | not mounted | `store.json` |
-| `public` | not mounted | The JWT secret Nextcloud reads |
+| Volume    | Mount point                | Contents                                    |
+| --------- | -------------------------- | ------------------------------------------- |
+| `main`    | `/var/lib/onlyoffice`      | Editing cache and the forgotten-files store |
+| `data`    | `/var/www/onlyoffice/Data` | The upstream data store                     |
+| `startos` | not mounted                | `store.json`                                |
+| `public`  | not mounted                | The JWT secret Nextcloud reads              |
 
 `/var/log/onlyoffice` is deliberately not mounted — the service log is where those lines belong. The fonts directory the image declares is not mounted either, since nothing in the package adds fonts to it.
 
@@ -66,12 +66,12 @@ Two volumes hold container state and two hold this package's own. Documents them
 
 The package owns two files, on the unmounted `startos` and `public` volumes, both holding StartOS-side state rather than upstream configuration. ONLYOFFICE has no configuration file this package writes — every setting reaches it as an environment variable.
 
-| Model | File | How it is seeded | What rewrites it |
-| --- | --- | --- | --- |
-| `storeJson` | `store.json` | Generated on the first init that finds no secret | Nothing |
-| `jwtSecretFile` | `jwt-secret` on `public` | Copied from `store.json` on every init | Nothing |
+| Model           | File                     | How it is seeded                                 | What rewrites it |
+| --------------- | ------------------------ | ------------------------------------------------ | ---------------- |
+| `storeJson`     | `store.json`             | Generated on the first init that finds no secret | Nothing          |
+| `jwtSecretFile` | `jwt-secret` on `public` | Copied from `store.json` on every init           | Nothing          |
 
-Both hold the same value: the JWT secret that authenticates every request between Nextcloud and this service. It is never rotated. `store.json` is the source of truth; the copy on the `public` volume, which Nextcloud mounts read-only, is rewritten from it on every init.
+Both hold the same value: the JWT secret used for editor sessions and signed requests between the services. It is never rotated. `store.json` is the source of truth; the copy on the `public` volume, which Nextcloud mounts read-only, is rewritten from it on every init.
 
 Because the secret is delivered as an environment variable, it is read only at container start; nothing re-reads it while running.
 
@@ -83,11 +83,13 @@ None. ONLYOFFICE Docs is declared with no dependencies, and Nextcloud declares t
 
 The package exports no interfaces. Port 80 is bound so other containers can reach it across the internal bridge, but nothing is exported onto the LAN, a Tor address, or a domain.
 
-| Binding | Port | Exported | Purpose |
-| --- | --- | --- | --- |
-| `main` | 80 | No — bridge only | The editor, its assets, and the conversion API |
+| Binding | Port | Exported         | Purpose                                        |
+| ------- | ---- | ---------------- | ---------------------------------------------- |
+| `main`  | 80   | No — bridge only | The editor, its assets, and the conversion API |
 
-Everything a browser loads arrives through Nextcloud, which proxies a single path prefix to this port and sets `X-Forwarded-Host`, `X-Forwarded-Proto` and `X-Forwarded-Prefix`. ONLYOFFICE builds its own public URLs from those headers per request, so the editor works on every address Nextcloud is reachable at, simultaneously, with nothing configured.
+Nextcloud serves the editor under `/ds-vpath/` on the same origin as Files. ONLYOFFICE uses `X-Forwarded-Host`, `X-Forwarded-Proto` and `X-Forwarded-Prefix` to build URLs for editor assets and save callbacks. Nextcloud's StartOS HTTP proxy strips client-supplied `X-Forwarded-*` headers at ingress; Apache sets the editor prefix and proxies the request.
+
+The document server's bridge binding uses `proxy: null` to preserve those headers between the services. Other services can reach the raw binding. ONLYOFFICE's JWT checks remain enabled.
 
 ## Installation and First-Run Flow
 
@@ -113,7 +115,7 @@ One check, on the daemon itself.
 
 **Editor** (daemon `documentserver`) — fetches `/healthcheck` over the container bridge, which returns `true` only once the document service is up behind nginx.
 
-It carries a ten-minute grace period, so the long first start reads as *starting* rather than failed; see the first-run note above. A failure that survives it is usually memory — this service wants several gigabytes, and a server that cannot give it that will have processes killed as they start, which shows up here as a check that never goes green. The service log names which supervised process died.
+It carries a ten-minute grace period, so the long first start reads as _starting_ rather than failed; see the first-run note above. A failure that survives it is usually memory — this service wants several gigabytes, and a server that cannot give it that will have processes killed as they start, which shows up here as a check that never goes green. The service log names which supervised process died.
 
 ## Backups and Restore
 
