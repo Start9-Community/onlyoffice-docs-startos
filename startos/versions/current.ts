@@ -1,25 +1,18 @@
-import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
-import { rm } from 'fs/promises'
-import { sdk } from '../sdk'
+import { VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '10.0.0:1',
+  version: '10.0.0:2',
   releaseNotes: {
-    en_US: 'StartOS package improvements; no change to ONLYOFFICE Docs.',
-    es_ES: 'Mejoras del paquete de StartOS; sin cambios en ONLYOFFICE Docs.',
+    en_US:
+      'Fixes documents failing to open in Nextcloud with "Download failed".',
+    es_ES:
+      'Corrige los documentos que no se abrían en Nextcloud con el error «Download failed».',
     de_DE:
-      'Verbesserungen am StartOS-Paket; keine Änderung an ONLYOFFICE Docs.',
-    pl_PL: 'Ulepszenia pakietu StartOS; bez zmian w ONLYOFFICE Docs.',
+      'Behebt, dass sich Dokumente in Nextcloud nicht öffnen ließen und „Download failed“ meldeten.',
+    pl_PL:
+      'Naprawia dokumenty, które nie otwierały się w Nextcloud z błędem „Download failed”.',
     fr_FR:
-      'Améliorations du paquet StartOS ; aucun changement pour ONLYOFFICE Docs.',
+      'Corrige les documents qui ne s’ouvraient pas dans Nextcloud avec l’erreur « Download failed ».',
   },
-  migrations: {
-    up: async () => {
-      await rm(sdk.volumes.startos.subpath('shared'), {
-        recursive: true,
-        force: true,
-      })
-    },
-    down: IMPOSSIBLE,
-  },
+  migrations: {},
 })
